@@ -1,12 +1,12 @@
-"""Import a Balance CSV export into FlowSavvy as calendar events.
+"""Import a Balance CSV export into FlowSavvy as tasks.
 
 Daily workflow:
     1. Export your Balance log as CSV and drop it into ./inbox/
     2. Run:  python -m scripts.import_balance
 
-Each tracked session becomes a fixed-time event on your default FlowSavvy
-calendar. Re-running the same day replaces the prior import (no duplicates),
-tracked via a local ledger in state/imported.json.
+Each tracked session becomes a fixed-time task (pinned to its tracked span, so
+the auto-scheduler leaves it alone). Re-running the same day replaces the prior
+import (no duplicates), tracked via a local ledger in state/imported.json.
 
     python -m scripts.import_balance                 # all *.csv in ./inbox
     python -m scripts.import_balance path/to.csv     # one specific file
@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 from flowsavvy import FlowSavvyClient, FlowSavvyError
-from flowsavvy.balance import import_date, parse_sessions, to_event
+from flowsavvy.balance import import_date, parse_sessions, to_task
 
 ROOT = Path(__file__).resolve().parent.parent
 INBOX = ROOT / "inbox"
@@ -57,18 +57,18 @@ def _import_file(client, path: Path, ledger: dict, dry_run: bool, recalc: bool) 
         return
 
     date = import_date(sessions)
-    events = [to_event(s) for s in sessions]
+    tasks = [to_task(s) for s in sessions]
     total = sum(s.duration_minutes for s in sessions)
 
-    print(f"\n  {path.name} -> {date}  ({len(events)} events, {total // 60}h {total % 60}m)")
-    for s, ev in zip(sessions, events):
+    print(f"\n  {path.name} -> {date}  ({len(tasks)} tasks, {total // 60}h {total % 60}m)")
+    for s, t in zip(sessions, tasks):
         note = " · ".join(
             p for p in (
                 s.tag and f"tag: {s.tag}",
                 s.break_minutes and f"break: {s.break_minutes}m",
             ) if p
         )
-        span = f"{ev['startDateTime'][11:16]}–{ev['endDateTime'][11:16]}"
+        span = f"{t['startDateTime'][11:16]}–{t['endDateTime'][11:16]}"
         print(f"    {span}  {s.title}" + (f"   [{note}]" if note else ""))
 
     if dry_run:
@@ -83,7 +83,7 @@ def _import_file(client, path: Path, ledger: dict, dry_run: bool, recalc: bool) 
             if e.status_code != 404:  # 404 = already gone, fine
                 raise
 
-    created = [client.create_event(ev).get("id") for ev in events]
+    created = [client.create_task(t).get("id") for t in tasks]
     ledger[date] = created
     _save_ledger(ledger)
 
@@ -95,7 +95,7 @@ def _import_file(client, path: Path, ledger: dict, dry_run: bool, recalc: bool) 
         PROCESSED.mkdir(parents=True, exist_ok=True)
         path.rename(PROCESSED / path.name)
 
-    print(f"  imported {len(created)} events" + (" (recalculated)" if recalc else ""))
+    print(f"  imported {len(created)} tasks" + (" (recalculated)" if recalc else ""))
 
 
 def main() -> int:

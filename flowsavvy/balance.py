@@ -1,4 +1,4 @@
-"""Parse Balance time-tracker CSV exports into FlowSavvy event payloads.
+"""Parse Balance time-tracker CSV exports into FlowSavvy task payloads.
 
 Pure and deterministic — no network — so it can be unit-tested against the
 sample export. The API calls that consume these payloads live in
@@ -96,18 +96,24 @@ def _build_notes(session: Session) -> Optional[str]:
     return "".join(parts) or None
 
 
-def to_event(session: Session) -> dict:
-    """Build a FlowSavvy Event payload for one session (client.create_event)."""
-    event = {
+def to_task(session: Session) -> dict:
+    """Build a FlowSavvy fixed-time Task payload for one session (client.create_task).
+
+    ``isAutoScheduled: False`` pins the task to the exact span it was tracked at,
+    so FlowSavvy's auto-scheduler never moves it — these are historical records of
+    a completed day, not to-dos to be planned into future free time.
+    """
+    task = {
         "title": session.title,
         "startDateTime": _fmt_local(session.start),
         "endDateTime": _fmt_local(session.end),
         "timeZone": "Floating",
+        "isAutoScheduled": False,
     }
     notes = _build_notes(session)
     if notes:
-        event["notes"] = notes
-    return event
+        task["notes"] = notes
+    return task
 
 
 def import_date(sessions: List[Session]) -> str:

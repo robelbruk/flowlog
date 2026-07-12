@@ -10,7 +10,7 @@ from flowsavvy.balance import (
     _fmt_break,
     import_date,
     parse_sessions,
-    to_event,
+    to_task,
 )
 
 SAMPLE = Path(__file__).resolve().parent / "fixtures" / "6-30-time-block.csv"
@@ -37,19 +37,20 @@ def test_title_kept_verbatim_and_tag_from_tags_column():
     assert validation.tag == "deep work"  # from Tags, not the empty Category
 
 
-def test_to_event_untagged_no_break_has_no_notes():
+def test_to_task_untagged_no_break_has_no_notes():
     first = parse_sessions(SAMPLE)[0]  # 7:53 warm-up: no tag, no break
-    ev = to_event(first)
-    assert ev["startDateTime"] == "2026-06-30T07:53:00"
-    assert ev["endDateTime"] == "2026-06-30T08:25:00"
-    assert ev["timeZone"] == "Floating"
-    assert "notes" not in ev
+    t = to_task(first)
+    assert t["startDateTime"] == "2026-06-30T07:53:00"
+    assert t["endDateTime"] == "2026-06-30T08:25:00"
+    assert t["timeZone"] == "Floating"
+    assert t["isAutoScheduled"] is False  # fixed-time task, pinned to its span
+    assert "notes" not in t
 
 
-def test_to_event_notes_have_tag_and_break():
+def test_to_task_notes_have_tag_and_break():
     second = parse_sessions(SAMPLE)[1]  # deep work, 16m break
-    ev = to_event(second)
-    assert ev["notes"] == "<p>tag: deep work</p><p>break: 16m</p>"
+    t = to_task(second)
+    assert t["notes"] == "<p>tag: deep work</p><p>break: 16m</p>"
 
 
 def test_fmt_break():
