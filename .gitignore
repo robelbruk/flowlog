@@ -11,3 +11,6 @@ venv/
 state/
 inbox/*.csv
 inbox/processed/
+
+.DS_Store
+**/.DS_Store
